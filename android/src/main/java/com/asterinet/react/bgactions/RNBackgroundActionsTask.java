@@ -7,6 +7,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,7 +23,10 @@ import com.facebook.react.jstasks.HeadlessJsTaskConfig;
 final public class RNBackgroundActionsTask extends HeadlessJsTaskService {
 
     public static final int SERVICE_NOTIFICATION_ID = 92901;
-    private static final String CHANNEL_ID = "RN_BACKGROUND_ACTIONS_CHANNEL";
+    public static final int SUMMARY_NOTIFICATION_ID = 99999;
+    private static final String channelId = "EBM_NOTIFICATION_CH";
+    private static final String channelName = "EBM_NOTIFICATION_CH_NAME";
+    private static final String channelGroup = "EBM_NOTIFICATION_CH_GROUP";
 
     @SuppressLint("UnspecifiedImmutableFlag")
     @NonNull
@@ -50,14 +54,13 @@ final public class RNBackgroundActionsTask extends HeadlessJsTaskService {
         } else {
             contentIntent = PendingIntent.getActivity(context, 0, notificationIntent, PendingIntent.FLAG_UPDATE_CURRENT);
         }
-        final NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+        final NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
                 .setContentTitle(taskTitle)
                 .setContentText(taskDesc)
                 .setSmallIcon(iconInt)
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
-                .setPriority(NotificationCompat.PRIORITY_MIN)
-                .setColor(color);
+                .setGroup(channelGroup);
 
         final Bundle progressBarBundle = bgOptions.getProgressBar();
         if (progressBarBundle != null) {
@@ -91,16 +94,35 @@ final public class RNBackgroundActionsTask extends HeadlessJsTaskService {
         final Notification notification = buildNotification(this, bgOptions);
 
         startForeground(SERVICE_NOTIFICATION_ID, notification);
+        postSummaryNotification(bgOptions.getTaskTitle(), bgOptions.getTaskDesc(), bgOptions.getIconInt());
         return super.onStartCommand(intent, flags, startId);
     }
 
     private void createNotificationChannel(@NonNull final String taskTitle, @NonNull final String taskDesc) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            final int importance = NotificationManager.IMPORTANCE_LOW;
-            final NotificationChannel channel = new NotificationChannel(CHANNEL_ID, taskTitle, importance);
-            channel.setDescription(taskDesc);
+            final NotificationChannel channel = new NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_NONE);
+            channel.setLightColor(Color.BLUE);
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
             final NotificationManager notificationManager = getSystemService(NotificationManager.class);
             notificationManager.createNotificationChannel(channel);
+        }
+    }
+
+    private void postSummaryNotification(@NonNull final String taskTitle, @NonNull final String taskDesc,  @NonNull final int iconInt) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            final NotificationManager notificationManager = getSystemService(NotificationManager.class);
+            if (notificationManager == null) return;
+
+            Notification summaryNotification = new NotificationCompat.Builder(this, channelId)
+                    .setContentTitle(taskTitle)
+                    .setContentText(taskDesc)
+                    .setSmallIcon(iconInt)
+                    .setGroup(channelGroup)
+                    .setGroupSummary(true)
+                    .setOngoing(true)
+                    .build();
+                    
+            notificationManager.notify(SUMMARY_NOTIFICATION_ID, summaryNotification);
         }
     }
 }
